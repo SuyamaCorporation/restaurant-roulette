@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ランチルーレット — アプリ工場 #187</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", "Yu Gothic", sans-serif; }
+  .wheel-wrap {
+    position: relative; width: 340px; height: 340px; margin: 0 auto;
+  }
+  @media (max-width: 480px) { .wheel-wrap { width: 280px; height: 280px; } }
+  .wheel {
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.35), inset 0 0 0 8px #fff, inset 0 0 0 12px #1f2937;
+    transform: rotate(0deg);
+    transition: transform 4s cubic-bezier(0.17, 0.67, 0.16, 1.0);
+  }
+  .pointer {
+    position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 30px solid #ef4444;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.3));
+    z-index: 10;
+  }
+  .center-hub {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 70px; height: 70px; border-radius: 50%;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: #78350f; font-size: 12px;
+  }
+  .tab { padding: 8px 16px; border-radius: 8px 8px 0 0; cursor: pointer; font-weight: 600; }
+  .tab.active { background: white; color: #db2777; }
+  .tab:not(.active) { background: rgba(255,255,255,0.2); color: white; }
+  .star { cursor: pointer; user-select: none; }
+</style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-rose-500 via-pink-500 to-orange-400 text-white">
+
+<header class="text-center py-10 px-4">
+  <h1 class="text-4xl md:text-5xl font-bold mb-3 drop-shadow-lg">🍽️ ランチルーレット</h1>
+  <p class="text-pink-100 text-lg">迷ったら、回せ！リスト＆重み付け対応</p>
+  <div class="mt-2 inline-block text-xs bg-white/20 px-3 py-1 rounded-full">アプリ工場 #187</div>
+</header>
+
+<main class="max-w-4xl mx-auto px-4 pb-16">
+
+  <div id="tabs" class="flex gap-1 px-2 flex-wrap" role="tablist"></div>
+
+  <section class="bg-white text-slate-800 rounded-2xl shadow-2xl p-6 md:p-8">
+    <div class="flex flex-col md:flex-row gap-8 items-center">
+      <div>
+        <div class="wheel-wrap">
+          <div class="pointer" aria-hidden="true"></div>
+          <canvas id="wheel" class="wheel" width="680" height="680" aria-label="ルーレット"></canvas>
+          <div class="center-hub" id="hub">SPIN</div>
+        </div>
+        <button id="spinBtn" class="mt-6 w-full bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-600 hover:to-orange-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg text-lg transition">
+          🎰 回す！
+        </button>
+        <p id="winner" class="mt-4 text-2xl font-bold text-center min-h-[2rem] text-rose-600"></p>
+      </div>
+
+      <div class="flex-1 w-full">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-bold">📋 <span id="listTitle">リスト</span> の選択肢</h2>
+          <button id="renameList" class="text-xs text-slate-500 hover:text-slate-800 underline">名前変更</button>
+        </div>
+        <div class="flex gap-2 mb-3">
+          <input id="newItem" type="text" placeholder="例: 油そば" class="flex-1 px-3 py-2 border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-rose-400">
+          <select id="newWeight" class="px-2 border border-slate-300 rounded">
+            <option value="1">★</option>
+            <option value="2" selected>★★</option>
+            <option value="3">★★★</option>
+          </select>
+          <button id="addItem" class="bg-rose-500 hover:bg-rose-600 text-white font-bold px-4 rounded">追加</button>
+        </div>
+        <ul id="items" class="space-y-1 text-sm max-h-72 overflow-y-auto"></ul>
+        <div class="flex gap-2 mt-3 text-xs">
+          <button id="newListBtn" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1 rounded">＋ 新規リスト</button>
+          <button id="delListBtn" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded">リスト削除</button>
+          <button id="clearItems" class="ml-auto bg-slate-300 hover:bg-slate-400 text-slate-800 px-3 py-1 rounded">全項目クリア</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="mt-6 bg-white/15 backdrop-blur-md rounded-2xl shadow-xl p-6 border border-white/20">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="text-xl font-bold">📜 履歴（最新15件）</h2>
+      <button id="clearHistory" class="text-sm text-pink-100 hover:text-white underline">クリア</button>
+    </div>
+    <ul id="history" class="space-y-2 text-sm"></ul>
+  </section>
+</main>
+
+<footer class="text-center text-pink-100/80 text-sm py-8">
+  アプリ工場 #187 · MIT License
+</footer>
+
+<script>
+const STORAGE_KEY = 'app-factory-restaurant-roulette-v1';
+const COLORS = ['#fb7185','#fbbf24','#34d399','#60a5fa','#a78bfa','#f472b6','#fb923c','#22d3ee','#a3e635','#f87171','#facc15','#4ade80'];
+
+const DEFAULT_STATE = {
+  lists: [
+    { id: 'lunch', name: 'ランチ', items: [
+      {text:'ラーメン',w:2},{text:'カレー',w:2},{text:'定食',w:2},{text:'パスタ',w:1},{text:'うどん',w:2},{text:'寿司',w:1}
+    ]},
+    { id: 'dinner', name: 'ディナー', items: [
+      {text:'焼肉',w:3},{text:'居酒屋',w:2},{text:'イタリアン',w:2},{text:'中華',w:1}
+    ]},
+    { id: 'cafe', name: 'カフェ', items: [
+      {text:'スタバ',w:2},{text:'ドトール',w:1},{text:'コメダ',w:2}
+    ]}
+  ],
+  activeId: 'lunch',
+  history: []
+};
+
+let state = load();
+let isSpinning = false;
+let currentAngle = 0;
+
+function load(){
+  try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) return JSON.parse(raw); } catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_STATE));
+}
+function save(){ try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e){} }
+
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function activeList(){ return state.lists.find(l => l.id === state.activeId) || state.lists[0]; }
+
+function renderTabs(){
+  const $tabs = document.getElementById('tabs');
+  $tabs.innerHTML = state.lists.map(l =>
+    `<div class="tab ${l.id===state.activeId?'active':''}" data-list-id="${l.id}" role="tab">${escapeHtml(l.name)}</div>`
+  ).join('');
+  $tabs.querySelectorAll('[data-list-id]').forEach(t => {
+    t.addEventListener('click', () => {
+      state.activeId = t.dataset.listId;
+      save(); renderAll();
+    });
+  });
+}
+
+function renderItems(){
+  const list = activeList();
+  document.getElementById('listTitle').textContent = list.name;
+  const $items = document.getElementById('items');
+  if (!list.items.length){ $items.innerHTML = '<li class="text-slate-400 text-center py-4">項目を追加してください</li>'; return; }
+  $items.innerHTML = list.items.map((it,i) => `
+    <li class="flex items-center gap-2 bg-slate-100 rounded px-3 py-2">
+      <span class="flex-1">${escapeHtml(it.text)}</span>
+      <span class="text-amber-500" data-star-i="${i}">${'★'.repeat(it.w)}${'☆'.repeat(3-it.w)}</span>
+      <button data-del="${i}" class="text-red-500 hover:text-red-700 text-xs" aria-label="削除">✕</button>
+    </li>
+  `).join('');
+  $items.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => {
+    const i = parseInt(b.dataset.del,10);
+    list.items.splice(i,1); save(); renderItems(); drawWheel();
+  }));
+  $items.querySelectorAll('[data-star-i]').forEach(s => s.addEventListener('click', () => {
+    const i = parseInt(s.dataset.starI,10);
+    list.items[i].w = list.items[i].w >= 3 ? 1 : list.items[i].w + 1;
+    save(); renderItems(); drawWheel();
+  }));
+}
+
+function drawWheel(){
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const size = canvas.width;
+  const cx = size/2, cy = size/2, r = size/2 - 10;
+  ctx.clearRect(0,0,size,size);
+  const list = activeList();
+  if (!list.items.length){
+    ctx.fillStyle = '#e5e7eb';
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#94a3b8'; ctx.font = 'bold 28px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('項目なし', cx, cy);
+    return;
+  }
+  const totalWeight = list.items.reduce((s,it) => s + it.w, 0);
+  let start = -Math.PI/2;
+  list.items.forEach((it,i) => {
+    const angle = (it.w/totalWeight) * Math.PI*2;
+    const end = start + angle;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,r,start,end);
+    ctx.closePath();
+    ctx.fillStyle = COLORS[i % COLORS.length];
+    ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+
+    // text
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(start + angle/2);
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#1f2937'; ctx.font = 'bold 22px sans-serif';
+    const label = it.text.length > 8 ? it.text.slice(0,8)+'…' : it.text;
+    ctx.fillText(label, r - 20, 0);
+    ctx.restore();
+
+    start = end;
+  });
+}
+
+function spin(){
+  if (isSpinning) return;
+  const list = activeList();
+  if (!list.items.length) { alert('項目を追加してください'); return; }
+  isSpinning = true;
+  document.getElementById('winner').textContent = '';
+  // pick winner by weight
+  const totalWeight = list.items.reduce((s,it) => s + it.w, 0);
+  let rnd = Math.random()*totalWeight;
+  let winnerIdx = 0;
+  for (let i=0;i<list.items.length;i++){
+    rnd -= list.items[i].w;
+    if (rnd <= 0){ winnerIdx = i; break; }
+  }
+  // compute target angle so winner segment aligns to pointer (top)
+  let sum = 0;
+  for (let i=0;i<winnerIdx;i++) sum += list.items[i].w;
+  const segCenter = (sum + list.items[winnerIdx].w/2) / totalWeight; // 0..1 from -PI/2
+  const targetDeg = 360 * (1 - segCenter); // align center to top
+  const rotations = 5 + Math.floor(Math.random()*3);
+  const finalAngle = currentAngle + rotations*360 + (targetDeg - (currentAngle % 360));
+  currentAngle = finalAngle;
+  const $wheel = document.getElementById('wheel');
+  $wheel.style.transition = 'transform 4s cubic-bezier(0.17, 0.67, 0.16, 1.0)';
+  $wheel.style.transform = `rotate(${finalAngle}deg)`;
+
+  setTimeout(() => {
+    const winner = list.items[winnerIdx];
+    document.getElementById('winner').textContent = `🎉 ${winner.text}！`;
+    state.history.unshift({ list: list.name, text: winner.text, t: Date.now() });
+    state.history = state.history.slice(0, 15);
+    save();
+    renderHistory();
+    isSpinning = false;
+  }, 4050);
+}
+
+function renderHistory(){
+  const $h = document.getElementById('history');
+  if (!state.history.length){ $h.innerHTML = '<li class="text-pink-100">まだ履歴がありません</li>'; return; }
+  $h.innerHTML = state.history.map(h => `
+    <li class="bg-white/15 rounded px-3 py-2 flex justify-between">
+      <span>📍 <strong>${escapeHtml(h.list)}</strong>: ${escapeHtml(h.text)}</span>
+      <span class="text-xs text-pink-100">${new Date(h.t).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</span>
+    </li>
+  `).join('');
+}
+
+function renderAll(){ renderTabs(); renderItems(); drawWheel(); renderHistory(); }
+
+// events
+document.getElementById('spinBtn').addEventListener('click', spin);
+document.getElementById('hub').addEventListener('click', spin);
+document.getElementById('addItem').addEventListener('click', () => {
+  const text = document.getElementById('newItem').value.trim();
+  if (!text) return;
+  const w = parseInt(document.getElementById('newWeight').value, 10);
+  activeList().items.push({ text, w });
+  document.getElementById('newItem').value = '';
+  save(); renderItems(); drawWheel();
+});
+document.getElementById('newItem').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('addItem').click();
+});
+document.getElementById('newListBtn').addEventListener('click', () => {
+  const name = prompt('新規リスト名:');
+  if (!name) return;
+  const id = 'list_' + Date.now();
+  state.lists.push({ id, name: name.trim(), items: [] });
+  state.activeId = id;
+  save(); renderAll();
+});
+document.getElementById('delListBtn').addEventListener('click', () => {
+  if (state.lists.length <= 1) { alert('最低1つのリストが必要です'); return; }
+  if (!confirm(`「${activeList().name}」を削除しますか？`)) return;
+  state.lists = state.lists.filter(l => l.id !== state.activeId);
+  state.activeId = state.lists[0].id;
+  save(); renderAll();
+});
+document.getElementById('renameList').addEventListener('click', () => {
+  const list = activeList();
+  const name = prompt('新しいリスト名:', list.name);
+  if (!name) return;
+  list.name = name.trim();
+  save(); renderAll();
+});
+document.getElementById('clearItems').addEventListener('click', () => {
+  if (!confirm('このリストの全項目をクリアしますか？')) return;
+  activeList().items = []; save(); renderItems(); drawWheel();
+});
+document.getElementById('clearHistory').addEventListener('click', () => {
+  if (confirm('履歴を削除しますか？')) { state.history = []; save(); renderHistory(); }
+});
+
+renderAll();
+</script>
+</body>
+</html>
